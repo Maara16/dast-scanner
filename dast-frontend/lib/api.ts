@@ -1,0 +1,113 @@
+// API Client for DAST Scanner Backend
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:1337';
+
+export interface Scan {
+  id: number;
+  targetUrl: string;
+  scanType: 'spider' | 'active' | 'full';
+  status: 'pending' | 'running' | 'completed' | 'failed';
+  progress: number;
+  alerts?: Alert[];
+  summary?: AlertSummary;
+  error?: string;
+  startedAt: string;
+  completedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Alert {
+  sourceid: string;
+  alert: string;
+  risk: 'High' | 'Medium' | 'Low' | 'Informational';
+  confidence: string;
+  description: string;
+  url: string;
+  solution: string;
+  cweid?: string;
+  wascid?: string;
+}
+
+export interface AlertSummary {
+  High?: number;
+  Medium?: number;
+  Low?: number;
+  Informational?: number;
+}
+
+export interface ZapStatus {
+  status: 'running' | 'stopped';
+  host: string;
+  port: number;
+  zapPath?: string;
+  autoStart: boolean;
+}
+
+export interface ScanReport {
+  scanId: number;
+  targetUrl: string;
+  scanType: string;
+  status: string;
+  alerts: Alert[];
+  summary: AlertSummary;
+  startedAt: string;
+  completedAt: string;
+}
+
+// ZAP Management API
+export async function getZapStatus(): Promise<ZapStatus> {
+  const response = await fetch(`${API_URL}/api/zap/status`);
+  if (!response.ok) throw new Error('Failed to get ZAP status');
+  return response.json();
+}
+
+export async function startZap(): Promise<any> {
+  const response = await fetch(`${API_URL}/api/zap/start`, { method: 'POST' });
+  if (!response.ok) throw new Error('Failed to start ZAP');
+  return response.json();
+}
+
+export async function stopZap(): Promise<any> {
+  const response = await fetch(`${API_URL}/api/zap/stop`, { method: 'POST' });
+  if (!response.ok) throw new Error('Failed to stop ZAP');
+  return response.json();
+}
+
+export async function getZapVersion(): Promise<{ version: string }> {
+  const response = await fetch(`${API_URL}/api/zap/version`);
+  if (!response.ok) throw new Error('Failed to get ZAP version');
+  return response.json();
+}
+
+// Scan API
+export async function startScan(targetUrl: string, scanType: 'spider' | 'active' | 'full' = 'full'): Promise<{ scanId: number; message: string }> {
+  const response = await fetch(`${API_URL}/api/scan`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ targetUrl, scanType }),
+  });
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.error || 'Failed to start scan');
+  }
+  return response.json();
+}
+
+export async function getScan(scanId: number): Promise<Scan> {
+  const response = await fetch(`${API_URL}/api/scan/${scanId}`);
+  if (!response.ok) throw new Error('Failed to get scan');
+  return response.json();
+}
+
+export async function listScans(): Promise<Scan[]> {
+  const response = await fetch(`${API_URL}/api/scans`);
+  if (!response.ok) throw new Error('Failed to list scans');
+  return response.json();
+}
+
+export async function getScanReport(scanId: number): Promise<ScanReport> {
+  const response = await fetch(`${API_URL}/api/scan/${scanId}/report`);
+  if (!response.ok) throw new Error('Failed to get scan report');
+  return response.json();
+}

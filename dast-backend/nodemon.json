@@ -1,0 +1,23 @@
+{
+  "watch": [
+    "api/**/*.js",
+    "config/**/*.js",
+    "app.js",
+    ".env"
+  ],
+  "ignore": [
+    "node_modules/**",
+    ".tmp/**",
+    "assets/**",
+    "*.test.js"
+  ],
+  "ext": "js,json",
+  "delay": "1000",
+  "verbose": false,
+  "env": {
+    "NODE_ENV": "development"
+  },
+  "events": {
+    "restart": "echo '\n[nodemon] Restarting server...\n'"
+  }
+}
