@@ -10,7 +10,7 @@ export default function Home() {
   const router = useRouter();
   const [refreshKey, setRefreshKey] = useState(0);
 
-  const handleScanStarted = (scanId: number) => {
+  const handleScanStarted = (scanId: string) => {
     // Refresh the scan list
     setRefreshKey((prev) => prev + 1);
     // Navigate to the scan detail page

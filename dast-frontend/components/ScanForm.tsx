@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { startScan } from '@/lib/api';
 
 interface ScanFormProps {
-  onScanStarted: (scanId: number) => void;
+  onScanStarted: (scanId: string) => void;
 }
 
 export default function ScanForm({ onScanStarted }: ScanFormProps) {
@@ -45,7 +45,7 @@ export default function ScanForm({ onScanStarted }: ScanFormProps) {
             onChange={(e) => setTargetUrl(e.target.value)}
             placeholder="https://example.com"
             required
-            className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
           />
         </div>
 
@@ -57,7 +57,7 @@ export default function ScanForm({ onScanStarted }: ScanFormProps) {
             id="scanType"
             value={scanType}
             onChange={(e) => setScanType(e.target.value as 'spider' | 'active' | 'full')}
-            className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent text-black"
           >
             <option value="full">Full Scan (Spider + Active)</option>
             <option value="spider">Spider Only</option>

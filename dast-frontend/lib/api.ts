@@ -3,7 +3,7 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:1337';
 
 export interface Scan {
-  id: number;
+  id: string;
   targetUrl: string;
   scanType: 'spider' | 'active' | 'full';
   status: 'pending' | 'running' | 'completed' | 'failed';
@@ -45,14 +45,18 @@ export interface ZapStatus {
 }
 
 export interface ScanReport {
-  scanId: number;
+  scanId: string;
   targetUrl: string;
   scanType: string;
   status: string;
-  alerts: Alert[];
-  summary: AlertSummary;
-  startedAt: string;
-  completedAt: string;
+  alerts: {
+    alerts: Alert[];
+  };
+  summary: {
+    alertsSummary: AlertSummary;
+  };
+  startedAt: number;
+  completedAt: number;
 }
 
 // ZAP Management API
@@ -81,7 +85,7 @@ export async function getZapVersion(): Promise<{ version: string }> {
 }
 
 // Scan API
-export async function startScan(targetUrl: string, scanType: 'spider' | 'active' | 'full' = 'full'): Promise<{ scanId: number; message: string }> {
+export async function startScan(targetUrl: string, scanType: 'spider' | 'active' | 'full' = 'full'): Promise<{ scanId: string; message: string }> {
   const response = await fetch(`${API_URL}/api/scan`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -94,7 +98,7 @@ export async function startScan(targetUrl: string, scanType: 'spider' | 'active'
   return response.json();
 }
 
-export async function getScan(scanId: number): Promise<Scan> {
+export async function getScan(scanId: string): Promise<Scan> {
   const response = await fetch(`${API_URL}/api/scan/${scanId}`);
   if (!response.ok) throw new Error('Failed to get scan');
   return response.json();
@@ -106,7 +110,7 @@ export async function listScans(): Promise<Scan[]> {
   return response.json();
 }
 
-export async function getScanReport(scanId: number): Promise<ScanReport> {
+export async function getScanReport(scanId: string): Promise<ScanReport> {
   const response = await fetch(`${API_URL}/api/scan/${scanId}/report`);
   if (!response.ok) throw new Error('Failed to get scan report');
   return response.json();

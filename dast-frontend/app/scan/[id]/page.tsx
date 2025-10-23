@@ -1,14 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { getScan, getScanReport, Scan, ScanReport, Alert } from '@/lib/api';
 import Link from 'next/link';
 
 export default function ScanDetailPage() {
   const params = useParams();
-  const router = useRouter();
-  const scanId = parseInt(params.id as string);
+  const scanId = params.id as string;
+  console.log("params:", params)
+  console.log('Scan ID:', scanId);
 
   const [scan, setScan] = useState<Scan | null>(null);
   const [report, setReport] = useState<ScanReport | null>(null);
@@ -65,9 +66,15 @@ export default function ScanDetailPage() {
     }
   };
 
-  const filteredAlerts = report?.alerts?.filter(
-    alert => selectedRisk === 'all' || alert.risk === selectedRisk
-  ) || [];
+  // Get alerts array from report
+  const alertsArray = report?.alerts?.alerts || [];
+
+  const filteredAlerts = alertsArray.filter(
+    (alert: Alert) => selectedRisk === 'all' || alert.risk === selectedRisk
+  );
+
+  // Get summary from scan or report
+  const summary = scan?.summary || report?.summary?.alertsSummary || null;
 
   if (loading) {
     return (
@@ -166,31 +173,31 @@ export default function ScanDetailPage() {
         </div>
 
         {/* Summary Card */}
-        {scan.summary && (
+        {summary && (
           <div className="bg-white rounded-lg shadow-md p-6">
             <h2 className="text-xl font-bold text-gray-900 mb-4">Vulnerability Summary</h2>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="bg-red-50 border border-red-200 rounded-lg p-4">
                 <div className="text-3xl font-bold text-red-600">
-                  {scan.summary.High || 0}
+                  {summary.High || 0}
                 </div>
                 <div className="text-sm text-red-700 mt-1">High Risk</div>
               </div>
               <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
                 <div className="text-3xl font-bold text-orange-600">
-                  {scan.summary.Medium || 0}
+                  {summary.Medium || 0}
                 </div>
                 <div className="text-sm text-orange-700 mt-1">Medium Risk</div>
               </div>
               <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
                 <div className="text-3xl font-bold text-yellow-600">
-                  {scan.summary.Low || 0}
+                  {summary.Low || 0}
                 </div>
                 <div className="text-sm text-yellow-700 mt-1">Low Risk</div>
               </div>
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                 <div className="text-3xl font-bold text-blue-600">
-                  {scan.summary.Informational || 0}
+                  {summary.Informational || 0}
                 </div>
                 <div className="text-sm text-blue-700 mt-1">Informational</div>
               </div>
@@ -199,14 +206,14 @@ export default function ScanDetailPage() {
         )}
 
         {/* Alerts/Findings */}
-        {report && report.alerts && report.alerts.length > 0 && (
+        {alertsArray.length > 0 && (
           <div className="bg-white rounded-lg shadow-md p-6">
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-xl font-bold text-gray-900">Findings ({filteredAlerts.length})</h2>
               <select
                 value={selectedRisk}
                 onChange={(e) => setSelectedRisk(e.target.value)}
-                className="px-3 py-1 border border-gray-300 rounded-md text-sm"
+                className="px-3 py-1 border border-gray-300 rounded-md text-sm text-black"
               >
                 <option value="all">All Risks</option>
                 <option value="High">High</option>
@@ -259,7 +266,7 @@ export default function ScanDetailPage() {
           </div>
         )}
 
-        {scan.status === 'completed' && (!report?.alerts || report.alerts.length === 0) && (
+        {scan.status === 'completed' && alertsArray.length === 0 && (
           <div className="bg-green-50 border border-green-200 rounded-lg p-6 text-center">
             <h3 className="text-lg font-semibold text-green-900">No Vulnerabilities Found</h3>
             <p className="text-sm text-green-700 mt-2">
