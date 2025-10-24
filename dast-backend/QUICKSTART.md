@@ -8,9 +8,45 @@ This guide will help you get the DAST scanner up and running in 5 minutes.
 npm install
 ```
 
-## Step 2: Find Your ZAP Installation Path
+## Step 2: Start ZAP (Choose One Method)
 
-Locate where OWASP ZAP is installed on your system:
+### Option A: Using Docker (Recommended)
+
+The easiest way to run ZAP is using Docker:
+
+```bash
+docker run -d --name zap -p 8080:8080 zaproxy/zap-stable \
+  zap.sh -daemon \
+  -host 0.0.0.0 \
+  -port 8080 \
+  -config api.disablekey=true \
+  -config api.addrs.addr.name=.* \
+  -config api.addrs.addr.regex=true
+```
+
+**What this command does:**
+- `-d`: Run container in background
+- `--name zap`: Name the container "zap"
+- `-p 8080:8080`: Expose ZAP on port 8080
+- `-daemon`: Run ZAP in headless mode (no GUI)
+- `-host 0.0.0.0`: Accept connections from any IP
+- `-config api.disablekey=true`: Disable API key requirement
+- `-config api.addrs.addr.name=.*`: Allow all IP addresses
+
+**To stop ZAP:**
+```bash
+docker stop zap
+docker rm zap
+```
+
+**To view ZAP logs:**
+```bash
+docker logs zap
+```
+
+### Option B: Using Local Installation
+
+If you prefer to install ZAP locally, locate where OWASP ZAP is installed:
 
 **Linux:**
 - Check `/opt/zaproxy`
@@ -22,11 +58,8 @@ Locate where OWASP ZAP is installed on your system:
 
 **Windows:**
 - Usually: `C:\Program Files\OWASP\Zed Attack Proxy`
-- Check Program Files or where you installed ZAP
 
-## Step 3: Configure Environment
-
-Copy the example environment file:
+Then configure environment:
 ```bash
 cp .env.example .env
 ```
@@ -46,7 +79,7 @@ ZAP_AUTO_START=true
 # ZAP_AUTO_START=true
 ```
 
-## Step 4: Start the Application
+## Step 3: Start the Application
 
 ```bash
 sails lift
@@ -54,8 +87,24 @@ sails lift
 
 The application will:
 1. Start on `http://localhost:1337`
-2. Automatically start ZAP daemon in the background
+2. Connect to the running ZAP instance
 3. Be ready to scan!
+
+## Step 4: Verify Everything is Working
+
+Check that ZAP is running and accessible:
+
+```bash
+# Check ZAP directly
+curl http://localhost:8080/JSON/core/view/version/
+
+# Check through the backend API
+curl http://localhost:1337/api/zap/status
+```
+
+You should see:
+- ZAP version response: `{"version":"2.16.1"}`
+- Backend status: `{"status":"running","host":"localhost","port":8080,...}`
 
 ## Step 5: Run Your First Scan
 
@@ -162,9 +211,43 @@ curl http://localhost:1337/api/scans
 
 ## Troubleshooting
 
+### Problem: Docker container exits immediately
+
+**Check the logs:**
+```bash
+docker logs zap
+```
+
+**Common causes:**
+1. **GUI mode error**: Container log shows "ZAP GUI is not supported on a headless environment"
+   - **Solution**: Make sure you're using the `-daemon` flag in the docker command
+
+2. **Port already in use**: Error shows port 8080 is already bound
+   - **Solution**: Stop the existing container or use a different port:
+   ```bash
+   docker stop zap && docker rm zap
+   # Or use different port:
+   docker run -d --name zap -p 8081:8080 zaproxy/zap-stable zap.sh -daemon -host 0.0.0.0 -port 8080 ...
+   ```
+
 ### Problem: "ZAP is not running and could not be started"
 
-**Solution:**
+**For Docker users:**
+1. Check if container is running:
+   ```bash
+   docker ps | grep zap
+   ```
+2. If not running, check why it exited:
+   ```bash
+   docker ps -a | grep zap
+   docker logs zap
+   ```
+3. Verify ZAP API is responding:
+   ```bash
+   curl http://localhost:8080/JSON/core/view/version/
+   ```
+
+**For local installation:**
 1. Check that `ZAP_PATH` in `.env` is correct
 2. Verify ZAP is installed at that location
 3. Make sure `zap.sh` (Linux/macOS) or `zap.bat` (Windows) exists in that directory
@@ -178,6 +261,17 @@ curl http://localhost:1337/api/scans
    - Linux/macOS: `/path/to/zap.sh -daemon -port 8080`
    - Windows: `C:\path\to\zap.bat -daemon -port 8080`
 3. Check the application logs for specific error messages
+
+### Problem: Cannot connect to ZAP from backend
+
+**Solution:**
+1. Verify ZAP is accessible:
+   ```bash
+   curl http://localhost:8080/JSON/core/view/version/
+   ```
+2. If using Docker, ensure port 8080 is exposed correctly
+3. Check if firewall is blocking the connection
+4. Restart the backend application
 
 ### Problem: Scan takes forever
 
