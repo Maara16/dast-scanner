@@ -21,5 +21,6 @@ module.exports.routes = {
   'GET /api/scan/:id': 'ScanController.getScan',
   'GET /api/scans': 'ScanController.listScans',
   'GET /api/scan/:id/report': 'ScanController.getReport',
+  'POST /api/scan/:id/resume': 'ScanController.resumeScan',
 
 };
