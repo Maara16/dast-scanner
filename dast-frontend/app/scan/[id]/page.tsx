@@ -74,7 +74,7 @@ export default function ScanDetailPage() {
   );
 
   // Get summary from scan or report
-  const summary = scan?.summary || report?.summary?.alertsSummary || null;
+  const summary = report?.summary?.alertsSummary || null;
 
   if (loading) {
     return (
