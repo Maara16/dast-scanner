@@ -25,7 +25,7 @@ module.exports = {
       // Validate URL format
       try {
         new URL(targetUrl);
-      } catch (unusedError) {
+      } catch (error) {
         return res.badRequest({ error: 'Invalid URL format' });
       }
 
@@ -139,68 +139,6 @@ module.exports = {
   },
 
   /**
-   * Resume a failed scan
-   * POST /api/scan/:id/resume
-   */
-  resumeScan: async function (req, res) {
-    try {
-      const scanId = req.params.id;
-
-      const scan = await Scan.findOne({ id: scanId });
-
-      if (!scan) {
-        return res.notFound({ error: 'Scan not found' });
-      }
-
-      if (scan.status === 'completed') {
-        return res.badRequest({ error: 'Scan already completed' });
-      }
-
-      if (scan.status === 'running') {
-        return res.badRequest({ error: 'Scan is already running' });
-      }
-
-      if (!scan.checkpoint) {
-        return res.badRequest({
-          error: 'No checkpoint data available',
-          message: 'This scan cannot be resumed. Please start a new scan.'
-        });
-      }
-
-      // Ensure ZAP is running
-      try {
-        await ZapService.ensureZapRunning();
-      } catch (error) {
-        return res.serverError({
-          error: 'ZAP is not running and could not be started',
-          details: error.message,
-          help: 'Please start ZAP manually or configure ZAP_PATH for auto-start'
-        });
-      }
-
-      // Update status to running
-      await Scan.updateOne({ id: scanId }).set({
-        status: 'running',
-        error: null
-      });
-
-      // Resume scan asynchronously
-      module.exports._performScan(scanId, scan.targetUrl, scan.scanType);
-
-      return res.ok({
-        message: 'Scan resumed successfully',
-        scanId: scan.id,
-        targetUrl: scan.targetUrl,
-        checkpoint: scan.checkpoint
-      });
-
-    } catch (error) {
-      sails.log.error('Error resuming scan:', error);
-      return res.serverError({ error: 'Failed to resume scan' });
-    }
-  },
-
-  /**
    * Internal method to perform the actual scan
    * @private
    */
@@ -250,26 +188,14 @@ module.exports = {
 
         case 'full':
         default:
-          // Get checkpoint data if scan was previously interrupted
-          const scan = await Scan.findOne({ id: scanId });
-          const checkpoint = scan.checkpoint || null;
-
           results = await ZapService.performFullScan(targetUrl, async (progress) => {
             const percentage = progress.phase === 'spider'
               ? progress.progress / 2
               : 50 + (progress.progress / 2);
-
-            const updateData = {
+            await Scan.updateOne({ id: scanId }).set({
               progress: percentage
-            };
-
-            // Save checkpoint if provided
-            if (progress.checkpoint) {
-              updateData.checkpoint = progress.checkpoint;
-            }
-
-            await Scan.updateOne({ id: scanId }).set(updateData);
-          }, checkpoint);
+            });
+          });
           break;
       }
 

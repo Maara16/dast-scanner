@@ -1,14 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Scan, listScans, resumeScan } from '@/lib/api';
+import { Scan, listScans } from '@/lib/api';
 import Link from 'next/link';
 
 export default function ScanList() {
   const [scans, setScans] = useState<Scan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [resumingScans, setResumingScans] = useState<Set<string>>(new Set());
 
   const loadScans = async () => {
     try {
@@ -19,22 +18,6 @@ export default function ScanList() {
       setError(err.message || 'Failed to load scans');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleResumeScan = async (scanId: string) => {
-    setResumingScans(prev => new Set(prev).add(scanId));
-    try {
-      await resumeScan(scanId);
-      await loadScans();
-    } catch (err: any) {
-      alert(err.message || 'Failed to resume scan');
-    } finally {
-      setResumingScans(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(scanId);
-        return newSet;
-      });
     }
   };
 
@@ -179,25 +162,12 @@ export default function ScanList() {
                     {new Date(scan.startedAt).toLocaleString()}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                    <div className="flex space-x-2">
-                      <Link
-                        href={`/scan/${scan.id}`}
-                        className="text-blue-600 hover:text-blue-900"
-                      >
-                        View Details
-                      </Link>
-                      {scan.status === 'failed' && scan.checkpoint && (
-                        <button
-                          onClick={() => handleResumeScan(scan.id)}
-                          disabled={resumingScans.has(scan.id)}
-                          className={`text-green-600 hover:text-green-900 ${
-                            resumingScans.has(scan.id) ? 'opacity-50 cursor-not-allowed' : ''
-                          }`}
-                        >
-                          {resumingScans.has(scan.id) ? 'Resuming...' : 'Resume'}
-                        </button>
-                      )}
-                    </div>
+                    <Link
+                      href={`/scan/${scan.id}`}
+                      className="text-blue-600 hover:text-blue-900"
+                    >
+                      View Details
+                    </Link>
                   </td>
                 </tr>
               ))}

@@ -2,12 +2,6 @@
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:1337';
 
-export interface ScanCheckpoint {
-  phase: 'spider' | 'active';
-  spiderScanId?: string;
-  activeScanId?: string;
-}
-
 export interface Scan {
   id: string;
   targetUrl: string;
@@ -17,7 +11,6 @@ export interface Scan {
   alerts?: Alert[];
   summary?: AlertSummary;
   error?: string;
-  checkpoint?: ScanCheckpoint;
   startedAt: string;
   completedAt?: string;
   createdAt: string;
@@ -120,16 +113,5 @@ export async function listScans(): Promise<Scan[]> {
 export async function getScanReport(scanId: string): Promise<ScanReport> {
   const response = await fetch(`${API_URL}/api/scan/${scanId}/report`);
   if (!response.ok) throw new Error('Failed to get scan report');
-  return response.json();
-}
-
-export async function resumeScan(scanId: string): Promise<{ message: string; scanId: string; checkpoint: ScanCheckpoint }> {
-  const response = await fetch(`${API_URL}/api/scan/${scanId}/resume`, {
-    method: 'POST',
-  });
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || 'Failed to resume scan');
-  }
   return response.json();
 }

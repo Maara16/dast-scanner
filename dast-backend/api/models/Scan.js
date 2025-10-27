@@ -58,12 +58,6 @@ module.exports = {
       description: 'Error message if scan failed'
     },
 
-    // Checkpoint data for resuming failed scans
-    checkpoint: {
-      type: 'json',
-      description: 'Checkpoint data including scan IDs and phase for resuming'
-    },
-
     // Timestamps
     startedAt: {
       type: 'number',

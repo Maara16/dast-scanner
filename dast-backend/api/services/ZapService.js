@@ -30,48 +30,6 @@ module.exports = {
   },
 
   /**
-   * Retry a function with exponential backoff
-   * @param {Function} fn - Function to retry
-   * @param {number} maxRetries - Maximum number of retries
-   * @param {number} initialDelay - Initial delay in ms
-   * @param {string} operationName - Name of the operation for logging
-   * @returns {Promise<any>} Result of the function
-   */
-  async retryWithBackoff(fn, maxRetries = 3, initialDelay = 1000, operationName = 'operation') {
-    let lastError;
-
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
-      try {
-        return await fn();
-      } catch (error) {
-        lastError = error;
-
-        // Check if error is retryable (socket hang up, ECONNRESET, timeout, etc.)
-        const isRetryable =
-          (error.message && error.message.includes('socket hang up')) ||
-          (error.message && error.message.includes('ECONNRESET')) ||
-          (error.message && error.message.includes('ECONNREFUSED')) ||
-          (error.message && error.message.includes('ETIMEDOUT')) ||
-          (error.message && error.message === 'Error') || // Generic ZAP API errors
-          error.code === 'ECONNRESET' ||
-          error.code === 'ECONNREFUSED' ||
-          error.code === 'ETIMEDOUT' ||
-          error.code === 'EPIPE';
-
-        if (!isRetryable || attempt === maxRetries) {
-          throw error;
-        }
-
-        const delay = initialDelay * Math.pow(2, attempt);
-        sails.log.warn(`${operationName} failed (attempt ${attempt + 1}/${maxRetries + 1}): ${error.message}. Retrying in ${delay}ms...`);
-        await this.sleep(delay);
-      }
-    }
-
-    throw lastError;
-  },
-
-  /**
    * Start ZAP locally in daemon mode
    * @returns {Promise<void>}
    */
@@ -151,13 +109,10 @@ module.exports = {
       try {
         await axios.get(`${zapUrl}/JSON/core/view/version/`, {
           params: { apikey: sails.config.zap.apiKey },
-          timeout: 10000,
-          headers: {
-            'Connection': 'keep-alive'
-          }
+          timeout: 5000
         });
         return; // ZAP is ready
-      } catch (unusedError) {
+      } catch (error) {
         sails.log.debug(`Waiting for ZAP to start... (attempt ${i + 1}/${maxAttempts})`);
         await this.sleep(interval);
       }
@@ -209,13 +164,10 @@ module.exports = {
       const zapUrl = `http://${sails.config.zap.host}:${sails.config.zap.port}`;
       await axios.get(`${zapUrl}/JSON/core/view/version/`, {
         params: { apikey: sails.config.zap.apiKey },
-        timeout: 10000,
-        headers: {
-          'Connection': 'keep-alive'
-        }
+        timeout: 3000
       });
       return true;
-    } catch (unusedError) {
+    } catch (error) {
       return false;
     }
   },
@@ -256,19 +208,17 @@ module.exports = {
    * @returns {Promise<number>} Scan progress percentage
    */
   async getSpiderStatus(scanId) {
-    return await this.retryWithBackoff(async () => {
-      try {
-        const zaproxy = this.getClient();
-        const response = await zaproxy.spider.status({ scanid: scanId });
-        // ZAP returns { status: 'percentage' } format
-        const status = response.status !== undefined ? response.status : response;
-        const percentage = parseInt(status);
-        return isNaN(percentage) ? 0 : percentage;
-      } catch (error) {
-        sails.log.error('Error getting spider status:', error);
-        throw error;
-      }
-    }, 3, 1000, 'Get spider status');
+    try {
+      const zaproxy = this.getClient();
+      const response = await zaproxy.spider.status({ scanid: scanId });
+      // ZAP returns { status: 'percentage' } format
+      const status = response.status !== undefined ? response.status : response;
+      const percentage = parseInt(status);
+      return isNaN(percentage) ? 0 : percentage;
+    } catch (error) {
+      sails.log.error('Error getting spider status:', error);
+      throw error;
+    }
   },
 
   /**
@@ -294,19 +244,17 @@ module.exports = {
    * @returns {Promise<number>} Scan progress percentage
    */
   async getActiveScanStatus(scanId) {
-    return await this.retryWithBackoff(async () => {
-      try {
-        const zaproxy = this.getClient();
-        const response = await zaproxy.ascan.status({ scanid: scanId });
-        // ZAP returns { status: 'percentage' } format
-        const status = response.status !== undefined ? response.status : response;
-        const percentage = parseInt(status);
-        return isNaN(percentage) ? 0 : percentage;
-      } catch (error) {
-        sails.log.error('Error getting active scan status:', error);
-        throw error;
-      }
-    }, 3, 1000, 'Get active scan status');
+    try {
+      const zaproxy = this.getClient();
+      const response = await zaproxy.ascan.status({ scanid: scanId });
+      // ZAP returns { status: 'percentage' } format
+      const status = response.status !== undefined ? response.status : response;
+      const percentage = parseInt(status);
+      return isNaN(percentage) ? 0 : percentage;
+    } catch (error) {
+      sails.log.error('Error getting active scan status:', error);
+      throw error;
+    }
   },
 
   /**
@@ -315,16 +263,14 @@ module.exports = {
    * @returns {Promise<Array>} Array of alerts
    */
   async getAlerts(targetUrl) {
-    return await this.retryWithBackoff(async () => {
-      try {
-        const zaproxy = this.getClient();
-        const alerts = await zaproxy.core.alerts({ baseurl: targetUrl });
-        return alerts;
-      } catch (error) {
-        sails.log.error('Error getting alerts:', error);
-        throw error;
-      }
-    }, 3, 1000, 'Get alerts');
+    try {
+      const zaproxy = this.getClient();
+      const alerts = await zaproxy.core.alerts({ baseurl: targetUrl });
+      return alerts;
+    } catch (error) {
+      sails.log.error('Error getting alerts:', error);
+      throw error;
+    }
   },
 
   /**
@@ -348,151 +294,59 @@ module.exports = {
    * @returns {Promise<Object>} Alert summary
    */
   async getAlertsSummary(baseurl = '') {
-    return await this.retryWithBackoff(async () => {
-      try {
-        const zaproxy = this.getClient();
-        const summary = await zaproxy.core.alertsSummary({ baseurl: baseurl });
-        return summary;
-      } catch (error) {
-        sails.log.error('Error getting alerts summary:', error);
-        throw error;
-      }
-    }, 3, 1000, 'Get alerts summary');
+    try {
+      const zaproxy = this.getClient();
+      const summary = await zaproxy.core.alertsSummary({ baseurl: baseurl });
+      return summary;
+    } catch (error) {
+      sails.log.error('Error getting alerts summary:', error);
+      throw error;
+    }
   },
 
   /**
    * Perform a complete scan (spider + active scan)
    * @param {string} targetUrl - URL to scan
    * @param {Function} progressCallback - Optional callback for progress updates
-   * @param {Object} checkpoint - Optional checkpoint data to resume from
    * @returns {Promise<Object>} Scan results with alerts
    */
-  async performFullScan(targetUrl, progressCallback, checkpoint = null) {
+  async performFullScan(targetUrl, progressCallback) {
     try {
-      let spiderScanId = checkpoint && checkpoint.spiderScanId;
-      let activeScanId = checkpoint && checkpoint.activeScanId;
-      let currentPhase = checkpoint && checkpoint.phase ? checkpoint.phase : 'spider';
-
-      sails.log.info(`Starting full scan for: ${targetUrl}${checkpoint ? ' (resuming from checkpoint)' : ''}`);
+      sails.log.info(`Starting full scan for: ${targetUrl}`);
 
       // Step 1: Spider scan
-      if (currentPhase === 'spider') {
-        if (!spiderScanId) {
-          spiderScanId = await this.startSpider(targetUrl);
-          // Save checkpoint
-          if (progressCallback) {
-            progressCallback({
-              phase: 'spider',
-              progress: 0,
-              checkpoint: { phase: 'spider', spiderScanId }
-            });
-          }
-        } else {
-          sails.log.info(`Resuming spider scan with ID: ${spiderScanId}`);
+      const spiderScanId = await this.startSpider(targetUrl);
+
+      // Wait for spider to complete
+      let spiderProgress = 0;
+      while (spiderProgress < 100) {
+        await this.sleep(2000);
+        spiderProgress = await this.getSpiderStatus(spiderScanId);
+        if (progressCallback) {
+          progressCallback({ phase: 'spider', progress: spiderProgress });
         }
-
-        // Wait for spider to complete with better error handling
-        let spiderProgress = 0;
-        let consecutiveErrors = 0;
-        const maxConsecutiveErrors = 10; // Increased for better resilience
-
-        while (spiderProgress < 100) {
-          await this.sleep(3000);
-
-          try {
-            spiderProgress = await this.getSpiderStatus(spiderScanId);
-            consecutiveErrors = 0; // Reset error counter on success
-
-            if (progressCallback) {
-              progressCallback({
-                phase: 'spider',
-                progress: spiderProgress,
-                checkpoint: { phase: 'spider', spiderScanId }
-              });
-            }
-            sails.log.info(`Spider progress: ${spiderProgress}%`);
-          } catch (error) {
-            consecutiveErrors++;
-            sails.log.warn(`Error checking spider progress (${consecutiveErrors}/${maxConsecutiveErrors}):`, error.message);
-
-            if (consecutiveErrors >= maxConsecutiveErrors) {
-              // Save checkpoint before throwing
-              if (progressCallback) {
-                progressCallback({
-                  phase: 'spider',
-                  progress: spiderProgress,
-                  checkpoint: { phase: 'spider', spiderScanId }
-                });
-              }
-              throw new Error(`Failed to get spider status after ${maxConsecutiveErrors} consecutive attempts`);
-            }
-            // Continue loop to retry
-          }
-        }
-
-        sails.log.info('Spider scan completed');
-        currentPhase = 'active';
+        sails.log.info(`Spider progress: ${spiderProgress}%`);
       }
+
+      sails.log.info('Spider scan completed');
 
       // Step 2: Active scan
-      if (currentPhase === 'active') {
-        if (!activeScanId) {
-          activeScanId = await this.startActiveScan(targetUrl);
-          // Save checkpoint
-          if (progressCallback) {
-            progressCallback({
-              phase: 'active',
-              progress: 0,
-              checkpoint: { phase: 'active', spiderScanId, activeScanId }
-            });
-          }
-        } else {
-          sails.log.info(`Resuming active scan with ID: ${activeScanId}`);
+      const activeScanId = await this.startActiveScan(targetUrl);
+
+      // Wait for active scan to complete
+      let activeScanProgress = 0;
+      while (activeScanProgress < 100) {
+        await this.sleep(5000);
+        activeScanProgress = await this.getActiveScanStatus(activeScanId);
+        if (progressCallback) {
+          progressCallback({ phase: 'active', progress: activeScanProgress });
         }
-
-        // Wait for active scan to complete with better error handling
-        let activeScanProgress = 0;
-        let consecutiveErrors = 0;
-        const maxConsecutiveErrors = 10;
-
-        while (activeScanProgress < 100) {
-          await this.sleep(5000);
-
-          try {
-            activeScanProgress = await this.getActiveScanStatus(activeScanId);
-            consecutiveErrors = 0; // Reset error counter on success
-
-            if (progressCallback) {
-              progressCallback({
-                phase: 'active',
-                progress: activeScanProgress,
-                checkpoint: { phase: 'active', spiderScanId, activeScanId }
-              });
-            }
-            sails.log.info(`Active scan progress: ${activeScanProgress}%`);
-          } catch (error) {
-            consecutiveErrors++;
-            sails.log.warn(`Error checking active scan progress (${consecutiveErrors}/${maxConsecutiveErrors}):`, error.message);
-
-            if (consecutiveErrors >= maxConsecutiveErrors) {
-              // Save checkpoint before throwing
-              if (progressCallback) {
-                progressCallback({
-                  phase: 'active',
-                  progress: activeScanProgress,
-                  checkpoint: { phase: 'active', spiderScanId, activeScanId }
-                });
-              }
-              throw new Error(`Failed to get active scan status after ${maxConsecutiveErrors} consecutive attempts`);
-            }
-            // Continue loop to retry
-          }
-        }
-
-        sails.log.info('Active scan completed');
+        sails.log.info(`Active scan progress: ${activeScanProgress}%`);
       }
 
-      // Step 3: Get results with retry
+      sails.log.info('Active scan completed');
+
+      // Step 3: Get results
       const alerts = await this.getAlerts(targetUrl);
       const summary = await this.getAlertsSummary(targetUrl);
 

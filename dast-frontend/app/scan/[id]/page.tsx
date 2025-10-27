@@ -1,13 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import { getScan, getScanReport, resumeScan, Scan, ScanReport, Alert } from '@/lib/api';
+import { useParams } from 'next/navigation';
+import { getScan, getScanReport, Scan, ScanReport, Alert } from '@/lib/api';
 import Link from 'next/link';
 
 export default function ScanDetailPage() {
   const params = useParams();
-  const router = useRouter();
   const scanId = params.id as string;
   console.log("params:", params)
   console.log('Scan ID:', scanId);
@@ -17,7 +16,6 @@ export default function ScanDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedRisk, setSelectedRisk] = useState<string>('all');
-  const [isResuming, setIsResuming] = useState(false);
 
   const loadScanData = async () => {
     try {
@@ -32,19 +30,6 @@ export default function ScanDetailPage() {
       setError(err.message || 'Failed to load scan data');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleResumeScan = async () => {
-    setIsResuming(true);
-    try {
-      await resumeScan(scanId);
-      await loadScanData();
-      router.refresh();
-    } catch (err: any) {
-      alert(err.message || 'Failed to resume scan');
-    } finally {
-      setIsResuming(false);
     }
   };
 
@@ -183,40 +168,6 @@ export default function ScanDetailPage() {
           {scan.error && (
             <div className="mt-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-md">
               <strong>Error:</strong> {scan.error}
-            </div>
-          )}
-
-          {/* Checkpoint Info & Resume Button */}
-          {scan.status === 'failed' && scan.checkpoint && (
-            <div className="mt-4 bg-blue-50 border border-blue-200 rounded-md p-4">
-              <div className="flex items-start justify-between">
-                <div className="flex-1">
-                  <h3 className="text-sm font-semibold text-blue-900">Scan Can Be Resumed</h3>
-                  <p className="text-sm text-blue-700 mt-1">
-                    This scan failed during the <strong>{scan.checkpoint.phase}</strong> phase.
-                    You can resume it from where it left off.
-                  </p>
-                  {scan.checkpoint.spiderScanId && (
-                    <p className="text-xs text-blue-600 mt-2">
-                      Spider Scan ID: {scan.checkpoint.spiderScanId}
-                    </p>
-                  )}
-                  {scan.checkpoint.activeScanId && (
-                    <p className="text-xs text-blue-600">
-                      Active Scan ID: {scan.checkpoint.activeScanId}
-                    </p>
-                  )}
-                </div>
-                <button
-                  onClick={handleResumeScan}
-                  disabled={isResuming}
-                  className={`ml-4 px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 transition ${
-                    isResuming ? 'opacity-50 cursor-not-allowed' : ''
-                  }`}
-                >
-                  {isResuming ? 'Resuming...' : 'Resume Scan'}
-                </button>
-              </div>
             </div>
           )}
         </div>
